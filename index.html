@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini élection 2027</title>
+<meta name="claude:search" content="Simulation de l'élection présidentielle française de 2027 pour collégiens et lycéens : on compare les propositions des candidats déclarés par thème, on vote une seule fois de façon anonyme avec un code distribué en classe, puis on découvre les résultats à la clôture. Ressemble à un bureau de vote avec bulletins papier et urne transparente. Un espace organisateur crée les codes et ouvre ou clôt le vote.">
+<base target="_blank">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: civique, clair, neutre ; on parle aux élèves en "tu", sans jamais orienter le choix.
+   IDEA: un bureau de vote : panneaux d'affichage par thème, bulletins papier, urne transparente, "A voté".
+   PICTURE: une urne transparente en SVG où les bulletins s'empilent à chaque vote.
+   COLOUR and TYPE: bleu nuit dominant, papier blanc, rouge en accent ; candidats tous dans la même couleur. Archivo 800 + Source Sans 3.
+   LAYOUT: bandeau bleu à onglets, puis une colonne de travail ; filtres par thème, cartes en grille. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5fa,#0d1230);--paper:light-dark(#fff,#161d45);--ink:light-dark(#141a3a,#eef0fb);--mute:light-dark(#555c7a,#aab0cf);--blue:#1f2a6b;--blue2:light-dark(#2f3d94,#8c9bff);--red:#e1000f;--line:light-dark(#dadff0,#2a3370);--ok:light-dark(#0b7a4b,#4fd69b);--warn:light-dark(#fff4d6,#3a3110)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}h2{font-size:clamp(24px,3vw,32px);font-weight:800}h3{font-size:20px;font-weight:700}
+a{color:var(--blue2)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+header{background:var(--blue);color:#fff;padding:clamp(24px,4vw,44px) max(5vw,16px) 0}
+.hero{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end}
+.hero p{color:#cfd5ff;max-width:58ch;margin:14px 0 18px}
+.hero .go{display:inline-block;background:#fff;color:var(--blue);font:800 18px Archivo,sans-serif;padding:13px 24px;border-radius:10px;text-decoration:none;margin-bottom:22px}
+.status{display:inline-flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border-radius:99px;padding:6px 14px;font-weight:600;font-size:15px}
+.dot{width:10px;height:10px;border-radius:50%;background:#4fd69b}.dot.closed{background:var(--red)}
+#urn{width:100%;max-width:330px;justify-self:end;display:block;margin-bottom:-2px}
+nav{max-width:1180px;margin:18px auto 0;display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#cfd5ff;text-decoration:none;font-weight:700;font-family:Archivo,sans-serif;padding:12px 18px;border-radius:12px 12px 0 0;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.lead{color:var(--mute);max-width:68ch;margin:10px 0 22px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:20px}
+.chip{font:700 15px Archivo,sans-serif;border:2px solid var(--line);background:var(--paper);color:var(--ink);border-radius:99px;padding:9px 16px;min-height:44px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#q{font:16px "Source Sans 3",sans-serif;padding:10px 14px;border:2px solid var(--line);border-radius:99px;background:var(--paper);color:var(--ink);min-height:44px;width:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.slip{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:20px 20px 16px;box-shadow:0 1px 0 var(--line),0 10px 24px -18px rgba(20,26,58,.5);display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:inherit}
+.who{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.avatar{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--blue2);font:800 18px Archivo,sans-serif}
+.slip .name{font-family:Archivo,sans-serif;font-weight:800;font-size:21px;line-height:1.1}
+.slip .party{font-weight:600;color:var(--mute);font-size:15px}
+.flag{background:var(--warn);border-radius:6px;padding:8px 10px;font-size:15px;margin:4px 0}
+.th{font-family:Archivo,sans-serif;font-weight:700;font-size:14px;color:var(--blue2);margin-top:10px}
+.slip ul{margin:2px 0 0;padding-left:18px}.slip li{margin:3px 0}
+.none{color:var(--mute);font-style:italic;font-size:15px}
+button.slip{cursor:pointer;min-height:44px}
+button.slip:hover{border-color:var(--blue2)}
+button.slip[aria-pressed=true]{outline:3px solid var(--blue2);outline-offset:-1px}
+button.slip[aria-pressed=true] .avatar{background:var(--red)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(20px,3vw,32px);max-width:720px}
+label{font-weight:700;display:block;margin-bottom:8px}
+input[type=text],input[type=number]{font:600 20px/1 Archivo,sans-serif;letter-spacing:.06em;padding:12px 14px;border:2px solid var(--line);border-radius:10px;width:100%;max-width:320px;background:var(--bg);color:var(--ink);min-height:48px}
+input[type=number]{max-width:120px;letter-spacing:0}
+.btn{font:700 17px Archivo,sans-serif;background:var(--blue);color:#fff;border:0;border-radius:10px;padding:12px 22px;min-height:48px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.red{background:var(--red)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.msg{margin-top:14px;font-weight:600;min-height:1.5em}.msg.err{color:var(--red)}.msg.ok{color:var(--ok)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px;font-weight:700;font-size:15px;color:var(--mute)}
+.steps span{padding:6px 12px;border-radius:99px;border:1px solid var(--line)}.steps span.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.avote{text-align:center;padding:30px 10px}
+.avote .stamp{display:inline-block;font:800 clamp(40px,8vw,72px)/1 Archivo,sans-serif;color:var(--red);border:6px solid var(--red);border-radius:10px;padding:10px 26px;transform:rotate(-6deg);animation:stamp .5s ease-out}
+@keyframes stamp{from{transform:rotate(-6deg) scale(2.2);opacity:0}to{transform:rotate(-6deg) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.avote .stamp{animation:none}.paper{transition:none!important}}
+.bars{display:grid;gap:12px;max-width:820px}
+.bar .top{display:flex;justify-content:space-between;gap:12px;font-weight:700}
+.bar .top span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{height:16px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:5px}
+.fill{height:100%;border-radius:4px;background:var(--blue2)}
+.kpis{display:flex;flex-wrap:wrap;gap:14px;margin:6px 0 26px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:150px}
+.kpi b{display:block;font:800 30px Archivo,sans-serif}.kpi span{color:var(--mute);font-size:15px}
+.note{background:var(--paper);border-left:4px solid var(--blue2);padding:14px 18px;border-radius:6px;max-width:820px;margin-top:22px}
+.codes{font:700 17px/1.9 ui-monospace,Menlo,monospace;columns:4 150px;background:var(--paper);border:1px dashed var(--line);border-radius:10px;padding:14px 18px;margin-top:12px}
+.small{font-size:14px;color:var(--mute)}
+.demo{background:#ffbf47;color:#141a3a;padding:10px max(5vw,16px);font-weight:600;font-size:15px}
+.demo code{font-weight:800}
+footer{padding:26px max(5vw,16px);color:var(--mute);font-size:14px}
+footer .wrap{display:grid;gap:8px}
+@media(max-width:760px){.hero{grid-template-columns:1fr}#urn{justify-self:center;max-width:220px}#q{width:100%}}
+</style>
+</head>
+<body>
+<div class="demo" id="demo" hidden></div>
+<header>
+  <div class="hero">
+    <div>
+      <span class="status"><i class="dot" id="sdot"></i><span id="stext">Chargement du scrutin…</span></span>
+      <h1 style="margin-top:16px">Présidentielle 2027 : et toi, tu votes pour qui ?</h1>
+      <p>Le vrai premier tour a lieu le 18 avril 2027. Ici, ta classe vote avant les adultes : compare les propositions des candidats, fais ton choix et glisse ton bulletin dans l'urne. Ton vote est anonyme, et ton code ne sert qu'une fois.</p>
+      <a class="go" href="#voter" data-v="voter">Je vote</a>
+    </div>
+    <svg id="urn" viewBox="0 0 340 250" role="img" aria-label="Urne transparente contenant les bulletins déjà déposés">
+      <defs><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient></defs>
+      <rect x="40" y="236" width="260" height="14" rx="3" fill="#121a4d"/>
+      <g id="pile"></g>
+      <rect x="50" y="60" width="240" height="176" fill="url(#gl)" stroke="#fff" stroke-opacity=".7" stroke-width="3"/>
+      <rect x="40" y="44" width="260" height="20" rx="3" fill="#dfe3ff"/>
+      <rect x="135" y="50" width="70" height="7" rx="3" fill="#1f2a6b"/>
+      <rect class="paper" id="drop" x="145" y="-40" width="50" height="34" rx="2" fill="#fff" style="transition:transform .9s ease-in"/>
+      <text x="170" y="150" text-anchor="middle" fill="#fff" font-family="Archivo" font-weight="800" font-size="34" opacity=".9" id="ucount"></text>
+      <text x="170" y="174" text-anchor="middle" fill="#cfd5ff" font-family="Source Sans 3" font-size="15" id="ulabel"></text>
+    </svg>
+  </div>
+  <nav>
+    <a href="#candidats" data-v="candidats">1. Comparer</a><a href="#voter" data-v="voter">2. Voter</a><a href="#resultats" data-v="resultats">3. Résultats</a><a href="#organiser" data-v="organiser">Organisateur</a>
+  </nav>
+</header>
+
+<main>
+<section class="view band" id="v-candidats"><div class="wrap">
+  <h2>Compare les candidats, thème par thème</h2>
+  <p class="lead">Choisis un thème pour voir ce que chacun propose. Les candidats sont classés par ordre alphabétique et présentés de la même façon. Les propositions sont résumées à partir d'articles de presse publiés fin novembre et début décembre 2026 (sources en bas de page).</p>
+  <div class="tools" id="tools"></div>
+  <div class="grid" id="cards"></div>
+  <div class="note">D'autres personnes ont annoncé leur candidature (on en compte une quarantaine), et certaines comme Xavier Bertrand ou François Hollande n'ont pas encore tranché. Pour être officiellement candidat, il faut 500 signatures d'élus, à déposer avant le 12 mars 2027. La liste finale peut donc être très différente.</div>
+</div></section>
+
+<section class="view band" id="v-voter"><div class="wrap">
+  <h2>Voter</h2>
+  <p class="lead">Comme dans un vrai bureau de vote : on vérifie ton droit de vote, tu choisis seul ton bulletin, puis tu le déposes dans l'urne. Les bulletins apparaissent dans un ordre mélangé, pour que personne ne soit avantagé.</p>
+  <div class="steps" id="steps"><span>1. Ton code</span><span>2. Ton bulletin</span><span>3. L'urne</span></div>
+  <div id="vbody"></div>
+</div></section>
+
+<section class="view band" id="v-resultats"><div class="wrap">
+  <h2>Résultats</h2>
+  <div id="rbody"></div>
+</div></section>
+
+<section class="view band" id="v-organiser"><div class="wrap">
+  <h2>Espace organisateur</h2>
+  <p class="lead">Crée les codes à distribuer (un par élève), laisse la classe voter, puis clos le scrutin pour publier les résultats.</p>
+  <div id="obody"></div>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <div>Ton bulletin enregistre seulement ton choix : ni ton nom, ni ton code, ni l'heure du vote. Ce site est une simulation pédagogique : son résultat n'est ni un sondage ni une consigne de vote.</div>
+  <div>Sources : <a href="https://www.touteleurope.eu/vie-politique-des-etats-membres/presidentielle-2027-qui-sont-les-candidats-deja-declares/">Toute l'Europe</a> (3 déc. 2026), <a href="https://lcp.fr/actualites/presidentielle-2027-la-liste-des-candidats-declares-et-potentiels-444932">LCP</a> (3 déc. 2026), <a href="https://www.euodia.fr/blog/presidentielle-2027-quels-sont-les-programmes-economiques-des-candidats-declares/">Euodia</a> (programmes économiques, 23 nov. 2026), <a href="https://programmes-2027.fr/themes/education/">programmes-2027.fr</a> (éducation, 7 déc. 2026).</div>
+</div></footer>
+
+<script>
+{
+/* Données : résumés factuels des propositions annoncées, d'après les sources du pied de page. */
+const T=[["eco","Argent et travail"],["ret","Retraites"],["ecole","École"]];
+const C=[
+ {id:"arthaud",name:"Nathalie Arthaud",party:"Lutte ouvrière",eco:[],ret:[],ecole:["Financer l'éducation par la réquisition des profits des entreprises"]},
+ {id:"attal",name:"Gabriel Attal",party:"Renaissance",eco:["Supprimer la CSG sur les salaires pour augmenter le salaire net","Supprimer la limite de 220 heures supplémentaires par an","120 à 150 milliards d'euros d'économies, 100 000 postes en moins dans la fonction publique d'État"],ret:["Ajouter une part de retraite par capitalisation"],ecole:["Hausse de 200 à 500 € nets par mois pour les enseignants","Moins de 20 élèves par classe au primaire","Un assistant d'intelligence artificielle gratuit pour chaque élève"]},
+ {id:"dupont",name:"Nicolas Dupont-Aignan",party:"Debout la France",eco:[],ret:[],ecole:["Uniforme et vouvoiement à l'école","30 % d'heures de français et de maths en plus au primaire","Hausse de 15 % des salaires des enseignants en quatre ans"]},
+ {id:"glucksmann",name:"Raphaël Glucksmann",party:"Place publique, soutenu par le PS",flag:"Vainqueur de la primaire de la gauche sociale-démocrate en octobre 2026.",eco:["Contribution exceptionnelle de 5 % sur les patrimoines de plus de 100 millions d'euros, prélevée une fois","Plan de 200 milliards d'euros pour l'écologie, voiture électrique en location à 100 € par mois","Garder les centrales nucléaires existantes"],ret:["Revenir à un départ à 62 ans, avec attention à la pénibilité"],ecole:["Une loi qui programme le budget de l'école sur cinq ans","Un module sur les médias et l'influence au lycée","Réformer Parcoursup"]},
+ {id:"lepen",name:"Marine Le Pen",party:"Rassemblement national",flag:"Sa candidature dépend d'une décision de justice encore attendue. Si elle ne pouvait pas se présenter, Jordan Bardella pourrait la remplacer.",eco:["TVA sur l'énergie baissée de 20 % à 5,5 %, et supprimée sur une centaine de produits de première nécessité","Réduire certaines dépenses liées à l'immigration et la contribution de la France au budget européen","Déficit public sous 3 % en 2030"],ret:["Départ entre 60 et 62 ans selon l'âge du premier emploi"],ecole:["Budget de l'Éducation protégé de toute baisse","Plus d'infirmières scolaires","Recentrer sur le français, les maths et l'histoire"]},
+ {id:"lisnard",name:"David Lisnard",party:"Nouvelle Énergie",eco:["200 milliards d'euros d'économies sur le quinquennat","Environ 400 € nets de plus par mois et par salarié, selon son chiffrage","Supprimer des impôts sur les entreprises"],ret:["Départ à 65 ans, avec passage progressif à la capitalisation"],ecole:["Supprimer la carte scolaire, chaque famille choisit son établissement","Hausse de 20 % des salaires des enseignants en cinq ans, sous conditions","Remplacer Parcoursup"]},
+ {id:"melenchon",name:"Jean-Luc Mélenchon",party:"La France insoumise",eco:["Smic à 1 700 € nets et salaires indexés sur l'inflation","Impôt sur la fortune renforcé, héritage plafonné à 12 millions d'euros","Plafond du livret A relevé à 30 000 €"],ret:["Retraite à 60 ans et pensions revalorisées"],ecole:["Supprimer Parcoursup, accès sans sélection à l'université","École gratuite, cantine et transport compris","Scolarité obligatoire jusqu'à 18 ans"]},
+ {id:"philippe",name:"Édouard Philippe",party:"Horizons",eco:["Environ 150 milliards d'euros d'économies et pas de nouvel impôt pendant cinq ans","250 000 postes de fonctionnaires en moins","Heures travaillées au-delà de 35 heures exonérées"],ret:["Départ à 65 ans et 45 ans de cotisation, en moins de dix ans"],ecole:["Hausse de 20 % de la rémunération moyenne des enseignants","Interdiction du téléphone au collège","Plus d'autonomie pour les chefs d'établissement"]},
+ {id:"polony",name:"Natacha Polony",party:"Société civile",eco:["Hausse des salaires de 20 à 30 % (sans précision sur la méthode)","Priorité aux produits fabriqués en France dans les achats publics"],ret:[],ecole:[]},
+ {id:"retailleau",name:"Bruno Retailleau",party:"Les Républicains",eco:["197 milliards d'euros d'économies d'ici 2032, dont des baisses d'impôts","Ne pas remplacer 400 000 fonctionnaires partant à la retraite","Sortir du cadre des 35 heures"],ret:["Âge d'équilibre à 65 ans, départ possible dès 63 ans avec décote"],ecole:["Hausse de 135 à 300 € nets par mois pour les enseignants","Examen d'entrée en sixième","Zéro écran au primaire"]},
+ {id:"riner",name:"Teddy Riner",party:"Société civile",flag:"Se présente comme ni de gauche ni de droite. Programme pas encore chiffré.",eco:["Moins de normes et de démarches administratives pour les entreprises","Soutien à la production locale"],ret:[],ecole:[]},
+ {id:"roussel",name:"Fabien Roussel",party:"Parti communiste français",eco:["Smic à 1 700 € nets","Nationaliser plusieurs grandes entreprises","Soins remboursés à 100 % par la Sécurité sociale"],ret:["Retraite à 60 ans, à taux plein pour une carrière complète"],ecole:["Arrêter de financer l'enseignement privé avec de l'argent public","90 000 recrutements en cinq ans","25 milliards d'euros pour les collèges et lycées"]},
+ {id:"tondelier",name:"Marine Tondelier",party:"Les Écologistes",flag:"Candidature incertaine : les adhérents de son parti votent du 10 au 13 décembre 2026.",eco:[],ret:[],ecole:["19 élèves maximum par classe au primaire en 2032","Hausse de 15 % des salaires des enseignants en cinq ans","Financement public de l'enseignement privé réduit de moitié"]},
+ {id:"villepin",name:"Dominique de Villepin",party:"La France humaniste",eco:["Simplifier les impôts en neuf grands prélèvements, dont un impôt unique sur le patrimoine","Supprimer progressivement les niches fiscales"],ret:[],ecole:["Budget de l'Éducation protégé et indexé sur l'inflation","Hausse d'au moins 10 % des salaires des personnels"]},
+ {id:"zemmour",name:"Éric Zemmour",party:"Reconquête",eco:["Supprimer la CSG sur les salaires, les droits de succession et l'impôt sur la fortune","Baisser les taxes sur le carburant de 40 centimes par litre","Réserver certaines aides aux Français (« préférence nationale »)"],ret:[],ecole:["Examens d'entrée en sixième et en seconde","Plus d'heures de français et de maths","Fin du collège unique"]}
+];
+const BLANC={id:"blanc",name:"Vote blanc",party:"Je vote, mais aucun candidat ne me convient."};
+const ALL=[...C,BLANC];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initials=n=>n.replace("de ","").split(/[\s-]/).filter(Boolean).map(w=>w[0]).slice(0,2).join("");
+const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+async function sha(t){t=t.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("mini-election:"+t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))>>>0;return "x"+h.toString(16)}}
+const rid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,"0")).join("");
+const AL="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode=()=>{const r=crypto.getRandomValues(new Uint8Array(8));let s="";r.forEach((x,i)=>{s+=AL[x%AL.length];if(i==3)s+="-"});return s};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---- CONFIGURATION : colle ici les deux valeurs de ton projet Supabase ---- */
+const SUPABASE_URL="";   /* ex. https://abcdefgh.supabase.co */
+const SUPABASE_KEY="";   /* la clé "publishable" (ou "anon public") */
+
+/* ---- serveur : Supabase si configuré, sinon démo locale ---- */
+const LIVE=!!(SUPABASE_URL&&SUPABASE_KEY);
+async function rpc(fn,args){
+  const h={"Content-Type":"application/json",apikey:SUPABASE_KEY};
+  if(SUPABASE_KEY.startsWith("eyJ"))h.Authorization="Bearer "+SUPABASE_KEY;
+  const r=await fetch(SUPABASE_URL.replace(/\/+$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",headers:h,body:JSON.stringify(args||{})});
+  if(!r.ok)throw new Error("Serveur indisponible ("+r.status+")");
+  const d=await r.json();
+  if(d&&typeof d==="object"&&!Array.isArray(d)&&d.error)throw new Error(d.error);
+  return d;
+}
+const demo={status:"ouvert",codes:{},ballots:[],results:null,pw:"demo"};
+const clean=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+["VOTE2027","TESTAAAA","TESTBBBB","TESTCCCC"].forEach(c=>demo.codes[c]=false);
+const API=LIVE?{
+  state:()=>rpc("get_state"),check:c=>rpc("check_code",{p_code:c}),vote:(c,x)=>rpc("vote",{p_code:c,p_choice:x}),
+  results:()=>rpc("get_results"),admin:(p,a,x)=>rpc("admin",{p_pw:p,p_action:a,p_n:x===undefined?null:x})
+}:{
+  async state(){const v=Object.values(demo.codes);return{status:demo.status,total:v.length,used:v.filter(Boolean).length}},
+  async check(c){if(demo.status==="clos")return"clos";c=clean(c);return !(c in demo.codes)?"inconnu":demo.codes[c]?"utilise":"ok"},
+  async vote(c,x){const r=await API.check(c);if(r!=="ok")return r;demo.codes[clean(c)]=true;demo.ballots.push(x);return"ok"},
+  async results(){return demo.status==="clos"?demo.results:null},
+  async admin(p,a,x){if(p!==demo.pw)throw new Error("Mot de passe incorrect.");
+    if(a==="codes"){const AL="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",out=[];for(let i=0;i<x;i++){let s="";for(let j=0;j<8;j++){s+=AL[Math.floor(Math.random()*AL.length)];if(j===3)s+="-"}out.push(s);demo.codes[clean(s)]=false}return out}
+    if(a==="close"){const counts={};demo.ballots.forEach(b=>counts[b]=(counts[b]||0)+1);demo.results={counts,total:demo.ballots.length,codes:Object.keys(demo.codes).length};demo.status="clos"}
+    if(a==="reopen")demo.status="ouvert";
+    if(a==="reset"){demo.codes={};demo.ballots=[];demo.results=null;demo.status="ouvert"}
+    return API.state()}
+};
+if(!LIVE){const d=$("#demo");d.hidden=false;d.innerHTML="Aperçu hors ligne : les votes disparaissent au rechargement. Codes d'essai : <code>VOTE-2027</code>, <code>TEST-AAAA</code>, <code>TEST-BBBB</code>. Mot de passe organisateur : <code>demo</code>."}
+
+let cfg={status:"ouvert"},stats={total:0,used:0};
+async function refresh(){
+  try{const s=await API.state();cfg={status:s.status};stats={total:s.total,used:s.used}}catch(e){}
+  const open=cfg.status!=="clos";
+  $("#sdot").classList.toggle("closed",!open);
+  $("#stext").textContent=open?"Scrutin ouvert dans ta classe":"Scrutin clos : résultats publiés";
+  drawUrn(stats.used);
+}
+function drawUrn(n){
+  let g="";const k=Math.min(n,40);
+  for(let i=0;i<k;i++){const x=62+((i*53)%190),y=222-Math.floor(i/6)*9,r=((i*37)%24)-12;g+=`<rect x="${x}" y="${y}" width="40" height="12" rx="1.5" fill="#fff" opacity=".92" transform="rotate(${r} ${x+20} ${y+6})"/>`}
+  $("#pile").innerHTML=g;$("#ucount").textContent=n;
+  $("#ulabel").textContent=n>1?"bulletins dans l'urne":"bulletin dans l'urne";
+}
+
+/* ---- comparer ---- */
+let theme="all",q="";
+$("#tools").innerHTML=[["all","Tous les thèmes"],...T].map(([k,l])=>`<button class="chip" data-t="${k}" aria-pressed="${k==="all"}">${l}</button>`).join("")+`<input id="q" type="search" placeholder="Chercher un nom" aria-label="Chercher un candidat">`;
+$("#tools").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{theme=b.dataset.t;$("#tools").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));renderCards()});
+$("#q").oninput=e=>{q=norm(e.target.value);renderCards()};
+function who(c){return `<div class="who"><div class="avatar">${c.id==="blanc"?"∅":esc(initials(c.name))}</div><div><div class="name">${esc(c.name)}</div><div class="party">${esc(c.party)}</div></div></div>`}
+function renderCards(){
+  const ts=theme==="all"?T:T.filter(t=>t[0]===theme);
+  const list=C.filter(c=>!q||norm(c.name+" "+c.party).includes(q));
+  $("#cards").innerHTML=list.length?list.map(c=>`<article class="slip">${who(c)}${c.flag?`<div class="flag">${esc(c.flag)}</div>`:""}
+    ${ts.map(([k,l])=>`<div class="th">${l}</div>${c[k].length?`<ul>${c[k].map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:`<div class="none">Pas de proposition relevée dans nos sources pour l'instant.</div>`}`).join("")}</article>`).join(""):`<p class="lead">Aucun candidat ne correspond à ta recherche.</p>`;
+}
+renderCards();
+
+/* ---- vote ---- */
+let step=1,code=null,choice=null,order=shuffle(C);
+const ERR={inconnu:"Ce code n'existe pas. Vérifie les lettres et les chiffres.",utilise:"Ce code a déjà servi : on ne vote qu'une fois.",clos:"Le scrutin est clos.",choix:"Bulletin non valide."};
+function setSteps(){[...$("#steps").children].forEach((s,i)=>s.classList.toggle("on",i+1===step))}
+function renderVote(){
+  setSteps();const b=$("#vbody");
+  if(cfg.status==="clos"&&step!==4){b.innerHTML=`<div class="card"><h3>Le scrutin est clos</h3><p>Le bureau de vote a fermé. <a href="#resultats" data-v="resultats" data-v="resultats">Voir les résultats</a></p></div>`;return}
+  if(step===1){b.innerHTML=`<form class="card" id="f1"><label for="code">Ton code de vote</label>
+    <input type="text" id="code" autocomplete="off" placeholder="ABCD-1234" maxlength="12" autocapitalize="characters">
+    <div class="row"><button class="btn">Vérifier mon code</button></div><div class="msg" id="m1" role="status"></div>
+    <p class="small">Ton code sert seulement à vérifier que tu n'as pas déjà voté. Il n'est jamais enregistré avec ton bulletin.</p></form>`;
+    $("#f1").onsubmit=async e=>{e.preventDefault();const v=$("#code").value,m=$("#m1");
+      if(clean(v).length!==8){m.className="msg err";m.textContent="Le code fait 8 caractères, comme ABCD-1234.";return}
+      m.className="msg";m.textContent="Vérification…";
+      try{const r=await API.check(v);
+        if(r!=="ok"){m.className="msg err";m.textContent=ERR[r]||"Code refusé.";if(r==="clos")refresh();return}
+        code=v;order=shuffle(C);step=2;renderVote()}catch(err){m.className="msg err";m.textContent="Impossible de vérifier le code pour l'instant. Réessaie."}};
+  }else if(step===2){b.innerHTML=`<p style="font-weight:700">Choisis un seul bulletin. <a href="#candidats" data-v="candidats" data-v="candidats">Revoir les propositions</a></p><div class="grid" id="bal">${[...order,BLANC].map(c=>`<button type="button" class="slip" data-c="${c.id}" aria-pressed="${c.id===choice}">${who(c)}</button>`).join("")}</div>
+    <div class="row"><button class="btn" id="go" ${choice?"":"disabled"}>Continuer</button><button class="btn alt" id="back">Changer de code</button></div>`;
+    b.querySelectorAll("#bal button").forEach(x=>x.onclick=()=>{choice=x.dataset.c;b.querySelectorAll("#bal button").forEach(y=>y.setAttribute("aria-pressed",y===x));$("#go").disabled=false});
+    $("#back").onclick=()=>{code=null;choice=null;step=1;renderVote()};
+    $("#go").onclick=()=>{step=3;renderVote()};
+  }else if(step===3){const c=ALL.find(x=>x.id===choice);
+    b.innerHTML=`<div class="card"><h3>Ton choix : ${esc(c.name)}</h3><p>Une fois dans l'urne, ton bulletin ne peut plus être modifié ni retrouvé.</p>
+    <div class="row"><button class="btn red" id="put">Je glisse mon bulletin dans l'urne</button><button class="btn alt" id="chg">Changer de bulletin</button></div><div class="msg" id="m3" role="status"></div></div>`;
+    $("#chg").onclick=()=>{step=2;renderVote()};
+    $("#put").onclick=async()=>{const bt=$("#put");bt.disabled=true;const m=$("#m3");m.className="msg";m.textContent="Dépôt du bulletin…";
+      try{const r=await API.vote(code,choice);
+        if(r!=="ok"){m.className="msg err";m.textContent=(ERR[r]||"Vote refusé.")+" Ton vote n'a pas été compté.";return}
+        code=null;choice=null;step=4;dropPaper();await refresh();renderVote()}
+      catch(err){bt.disabled=false;m.className="msg err";m.textContent="Le vote n'a pas pu être enregistré. Réessaie."}};
+  }else{b.innerHTML=`<div class="card avote"><div class="stamp">A voté</div><p style="margin-top:28px">Merci ! Ton bulletin est dans l'urne. Les résultats seront publiés à la clôture du scrutin.</p>
+    <div class="row" style="justify-content:center"><button class="btn alt" id="next">Élève suivant</button></div></div>`;
+    $("#next").onclick=()=>{step=1;renderVote()}}
+}
+function dropPaper(){const p=$("#drop");p.style.transform="translateY(150px)";setTimeout(()=>{p.style.transition="none";p.style.transform="";requestAnimationFrame(()=>p.style.transition="transform .9s ease-in")},1000)}
+/* ---- résultats ---- */
+const pct=x=>x.toFixed(1).replace(".",",")+" %";
+function barsHTML(r){
+  const blancs=r.counts.blanc||0,total=C.reduce((s,c)=>s+(r.counts[c.id]||0),0)+blancs,ex=total-blancs;
+  const rows=C.map(c=>({c,n:r.counts[c.id]||0})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+  let h=`<div class="kpis"><div class="kpi"><b>${total}</b><span>votants</span></div><div class="kpi"><b>${r.codes?Math.round(total/r.codes*100):0} %</b><span>participation (${total} sur ${r.codes} inscrits)</span></div><div class="kpi"><b>${blancs}</b><span>votes blancs</span></div></div><div class="bars">`;
+  h+=rows.map(({c,n})=>{const p=ex?n/ex*100:0;return `<div class="bar"><div class="top"><span>${esc(c.name)}</span><span>${pct(p)} · ${n} voix</span></div><div class="track"><div class="fill" style="width:${p}%"></div></div></div>`}).join("")+"</div>";
+  const zero=C.length-rows.length;if(zero)h+=`<p class="small" style="margin-top:10px">${zero} candidat${zero>1?"s n'ont":" n'a"} obtenu aucune voix.</p>`;
+  if(ex>0){const w=rows[0];
+    if(rows[1]&&rows[1].n===w.n)h+=`<div class="note"><b>Égalité en tête</b> entre ${esc(w.c.name)} et ${esc(rows[1].c.name)}.</div>`;
+    else if(w.n/ex>0.5)h+=`<div class="note"><b>${esc(w.c.name)} serait élu(e) dès le premier tour</b>, avec la majorité absolue des suffrages exprimés (plus de 50 %). C'est très rare dans une vraie présidentielle.</div>`;
+    else h+=`<div class="note"><b>Personne n'a la majorité absolue.</b> Comme dans la vraie présidentielle, il faudrait un second tour entre les deux premiers : ${esc(w.c.name)} et ${rows[1]?esc(rows[1].c.name):"un autre candidat"}.</div>`}
+  h+=`<p class="small" style="margin-top:14px">Les pourcentages sont calculés sur les suffrages exprimés : les votes blancs sont comptés à part, comme dans les vraies élections françaises. Ce résultat reflète seulement ta classe.</p>`;
+  return h;
+}
+async function renderResults(){const b=$("#rbody");
+  if(cfg.status!=="clos"){b.innerHTML=`<p class="lead">Les résultats restent secrets jusqu'à la clôture du scrutin, pour que personne ne soit influencé.</p><div class="kpis"><div class="kpi"><b>${stats.used}</b><span>bulletins dans l'urne</span></div><div class="kpi"><b>${stats.total}</b><span>codes distribués</span></div></div>`;return}
+  b.innerHTML=`<p class="lead">Chargement…</p>`;
+  try{const r=await API.results();b.innerHTML=r?barsHTML(r):`<p class="lead">Le dépouillement est en cours.</p>`}catch(e){b.innerHTML=`<p class="lead">Impossible de charger les résultats.</p>`}}
+
+/* ---- organisateur ---- */
+let pw="",lastCodes=[];
+const omsg=(t,k)=>{const m=$("#mo");if(m){m.className="msg"+(k?" "+k:"");m.textContent=t}};
+function renderOrg(){const b=$("#obody");
+  if(!pw){b.innerHTML=`<form class="card" id="flog"><label for="pw">Mot de passe organisateur</label><input type="password" id="pw" autocomplete="current-password" style="font:600 18px Archivo,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:10px;max-width:320px;width:100%;background:var(--bg);color:var(--ink);min-height:48px">
+    <div class="row"><button class="btn">Entrer</button></div><div class="msg" id="mo" role="status"></div><p class="small">Cet espace est réservé à la personne qui organise le vote.</p></form>`;
+    $("#flog").onsubmit=async e=>{e.preventDefault();const p=$("#pw").value;omsg("Vérification…");
+      try{await API.admin(p,"login");pw=p;await refresh();renderOrg()}catch(err){omsg(String(err&&err.message||"Mot de passe incorrect."),"err")}};return}
+  const open=cfg.status!=="clos";
+  b.innerHTML=`<div class="card" style="max-width:none">
+    <div class="kpis"><div class="kpi"><b>${stats.total}</b><span>codes créés</span></div><div class="kpi"><b>${stats.used}</b><span>codes utilisés</span></div><div class="kpi"><b>${open?"Ouvert":"Clos"}</b><span>état du scrutin</span></div></div>
+    <h3>1. Créer des codes</h3><p class="small">Les codes ne sont gardés que sous forme chiffrée : copie-les ou imprime-les maintenant, ils ne seront plus affichés ensuite.</p>
+    <div class="row"><label for="n" style="margin:0">Nombre d'élèves</label><input type="number" id="n" min="1" max="300" value="30"><button class="btn" id="gen">Générer les codes</button></div>
+    <div id="out"></div><div class="msg" id="mo" role="status"></div>
+    <h3 style="margin-top:28px">2. ${open?"Clore le scrutin et publier les résultats":"Scrutin clos"}</h3>
+    <div class="row">${open?`<button class="btn red" id="close">Clore et dépouiller</button>`:`<button class="btn alt" id="reopen">Rouvrir le scrutin</button>`}</div>
+    <h3 style="margin-top:28px">3. Nouvelle élection</h3><p class="small">Efface tous les codes et tous les bulletins pour recommencer avec une autre classe.</p>
+    <div class="row"><button class="btn alt" id="reset">Tout effacer</button></div></div>`;
+  showCodes();
+  $("#gen").onclick=async()=>{const n=Math.max(1,Math.min(300,+$("#n").value||0)),bt=$("#gen");bt.disabled=true;omsg("Création des codes…");
+    try{lastCodes=await API.admin(pw,"codes",n);await refresh();renderOrg();omsg(`${n} codes créés.`,"ok")}catch(e){bt.disabled=false;omsg("Erreur pendant la création des codes.","err")}};
+  const cl=$("#close");if(cl)cl.onclick=async()=>{cl.disabled=true;omsg("Dépouillement…");
+    try{await API.admin(pw,"close");await refresh();show("resultats")}catch(e){cl.disabled=false;omsg("Le dépouillement a échoué.","err")}};
+  const ro=$("#reopen");if(ro)ro.onclick=async()=>{try{await API.admin(pw,"reopen");await refresh();renderOrg()}catch(e){omsg("Échec.","err")}};
+  const rs=$("#reset");rs.onclick=async()=>{if(rs.dataset.sure!=="1"){rs.dataset.sure="1";rs.textContent="Confirmer : tout effacer";rs.classList.add("red");return}
+    rs.disabled=true;try{await API.admin(pw,"reset");lastCodes=[];await refresh();renderOrg();omsg("Tout est effacé.","ok")}catch(e){rs.disabled=false;omsg("Échec.","err")}};
+}
+function showCodes(){const o=$("#out");if(!o||!lastCodes.length)return;
+  o.innerHTML=`<div class="codes">${lastCodes.map(esc).join("<br>")}</div><div class="row"><button class="btn alt" id="cp">Copier les codes</button><button class="btn alt" id="pr">Imprimer les codes</button></div>`;
+  $("#cp").onclick=async()=>{try{await navigator.clipboard.writeText(lastCodes.join("\n"));$("#cp").textContent="Copié !"}catch(e){$("#cp").textContent="Copie refusée : sélectionne la liste"}};
+  $("#pr").onclick=()=>{const w=window.open("","_blank");if(!w){$("#pr").textContent="Fenêtre bloquée";return}
+    w.document.write(`<html><head><title>Codes de vote</title><style>body{font:16px sans-serif;margin:20px}div{display:grid;grid-template-columns:repeat(3,1fr)}p{border:1px dashed #999;margin:0;padding:18px 10px;text-align:center}b{font:700 22px monospace;display:block;margin-top:6px}</style></head><body><div>${lastCodes.map(c=>`<p>Mini élection 2027 : ton code<b>${esc(c)}</b></p>`).join("")}</div></body></html>`);w.document.close();w.print()}}
+
+/* ---- navigation ---- */
+const views=["candidats","voter","resultats","organiser"];
+let cur="candidats";
+let first=true;
+function show(v){cur=views.includes(v)?v:"candidats";
+  views.forEach(x=>$("#v-"+x).classList.toggle("on",x===cur));
+  document.querySelectorAll("nav a").forEach(a=>{if(a.dataset.v===cur)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  if(cur==="voter")renderVote();if(cur==="resultats")renderResults();if(cur==="organiser")renderOrg();
+  if(!first){$("nav").scrollIntoView({block:"start"});const a=document.querySelector("nav a[aria-current]");if(a)a.scrollIntoView({inline:"nearest",block:"nearest"})}first=false}
+function go(){show(cur)}
+document.addEventListener("click",e=>{const a=e.target.closest("[data-v]");if(!a)return;e.preventDefault();show(a.dataset.v)});
+
+show("candidats");drawUrn(0);
+refresh().then(go);
+setInterval(()=>{if(cur!=="organiser"&&!(cur==="voter"&&step>1))refresh().then(()=>{if(cur==="resultats")renderResults()})},30000);
+}
+</script>
+</body>
+</html>
