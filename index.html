@@ -95,7 +95,7 @@ footer .wrap{display:grid;gap:8px}
     <div>
       <span class="status"><i class="dot" id="sdot"></i><span id="stext">Chargement du scrutin…</span></span>
       <h1 style="margin-top:16px">Présidentielle 2027 : et toi, tu votes pour qui ?</h1>
-      <p>Le vrai premier tour a lieu le 18 avril 2027. Ici, ta classe vote avant les adultes : compare les propositions des candidats, fais ton choix et glisse ton bulletin dans l'urne. Ton vote est anonyme, et ton code ne sert qu'une fois.</p>
+      <p>Le vrai premier tour a lieu le 18 avril 2027. Ici, les collégiens et lycéens votent en même temps que les adultes, en deux tours comme la vraie élection (18 avril et 2 mai 2027) : compare les propositions des candidats, fais ton choix et glisse ton bulletin dans l'urne. Ton vote est anonyme, et ton code ne sert qu'une fois.</p>
       <a class="go" href="#voter" data-v="voter">Je vote</a>
     </div>
     <svg id="urn" viewBox="0 0 340 250" role="img" aria-label="Urne transparente contenant les bulletins déjà déposés">
@@ -119,6 +119,7 @@ footer .wrap{display:grid;gap:8px}
 <section class="view band" id="v-candidats"><div class="wrap">
   <h2>Compare les candidats, thème par thème</h2>
   <p class="lead">Choisis un thème pour voir ce que chacun propose. Les candidats sont classés par ordre alphabétique et présentés de la même façon. Les propositions sont résumées à partir d'articles de presse publiés fin novembre et début décembre 2026 (sources en bas de page).</p>
+  <div class="note" id="t2note" hidden style="margin:0 0 18px"></div>
   <div class="tools" id="tools"></div>
   <div class="grid" id="cards"></div>
   <div class="note">D'autres personnes ont annoncé leur candidature (on en compte une quarantaine), et certaines comme Xavier Bertrand ou François Hollande n'ont pas encore tranché. Pour être officiellement candidat, il faut 500 signatures d'élus, à déposer avant le 12 mars 2027. La liste finale peut donc être très différente.</div>
@@ -138,7 +139,7 @@ footer .wrap{display:grid;gap:8px}
 
 <section class="view band" id="v-organiser"><div class="wrap">
   <h2>Espace organisateur</h2>
-  <p class="lead">Crée les codes à distribuer (un par élève), laisse la classe voter, puis clos le scrutin pour publier les résultats.</p>
+  <p class="lead">Crée les codes à distribuer (un par élève), laisse les élèves voter, puis clos le tour pour publier les résultats. Après le premier tour, lance le second avec les deux candidats qualifiés.</p>
   <div id="obody"></div>
 </div></section>
 </main>
@@ -181,8 +182,8 @@ const newCode=()=>{const r=crypto.getRandomValues(new Uint8Array(8));let s="";r.
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---- CONFIGURATION : colle ici les deux valeurs de ton projet Supabase ---- */
-const SUPABASE_URL="https://qyxvuwtrbdmktczyvjcp.supabase.co";   /* ex. https://abcdefgh.supabase.co */
-const SUPABASE_KEY="sb_publishable_85W1v0ECTzqWU7RFYSTiaQ_39RNFlEV";   /* la clé "publishable" (ou "anon public") */
+const SUPABASE_URL="";   /* ex. https://abcdefgh.supabase.co */
+const SUPABASE_KEY="";   /* la clé "publishable" (ou "anon public") */
 
 /* ---- serveur : Supabase si configuré, sinon démo locale ---- */
 const LIVE=!!(SUPABASE_URL&&SUPABASE_KEY);
@@ -195,32 +196,34 @@ async function rpc(fn,args){
   if(d&&typeof d==="object"&&!Array.isArray(d)&&d.error)throw new Error(d.error);
   return d;
 }
-const demo={status:"ouvert",codes:{},ballots:[],results:null,pw:"demo"};
+const demo={status:"ouvert",tour:1,fin:[],codes:{},ballots:[],res:{},pw:"demo"};
 const clean=c=>String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-["VOTE2027","TESTAAAA","TESTBBBB","TESTCCCC"].forEach(c=>demo.codes[c]=false);
+["VOTE2027","TESTAAAA","TESTBBBB","TESTCCCC"].forEach(c=>demo.codes[c]=[false,false]);
 const API=LIVE?{
   state:()=>rpc("get_state"),check:c=>rpc("check_code",{p_code:c}),vote:(c,x)=>rpc("vote",{p_code:c,p_choice:x}),
-  results:()=>rpc("get_results"),admin:(p,a,x)=>rpc("admin",{p_pw:p,p_action:a,p_n:x===undefined?null:x})
+  results:()=>rpc("get_results"),admin:(p,a,x)=>rpc("admin",{p_id:p.id,p_pw:p.pw,p_action:a,p_n:typeof x==="number"?x:null,p_ids:typeof x==="string"?x:null})
 }:{
-  async state(){const v=Object.values(demo.codes);return{status:demo.status,total:v.length,used:v.filter(Boolean).length}},
-  async check(c){if(demo.status==="clos")return"clos";c=clean(c);return !(c in demo.codes)?"inconnu":demo.codes[c]?"utilise":"ok"},
-  async vote(c,x){const r=await API.check(c);if(r!=="ok")return r;demo.codes[clean(c)]=true;demo.ballots.push(x);return"ok"},
-  async results(){return demo.status==="clos"?demo.results:null},
-  async admin(p,a,x){if(p!==demo.pw)throw new Error("Mot de passe incorrect.");
-    if(a==="codes"){const AL="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",out=[];for(let i=0;i<x;i++){let s="";for(let j=0;j<8;j++){s+=AL[Math.floor(Math.random()*AL.length)];if(j===3)s+="-"}out.push(s);demo.codes[clean(s)]=false}return out}
-    if(a==="close"){const counts={};demo.ballots.forEach(b=>counts[b]=(counts[b]||0)+1);demo.results={counts,total:demo.ballots.length,codes:Object.keys(demo.codes).length};demo.status="clos"}
+  async state(){const v=Object.values(demo.codes);return{status:demo.status,tour:demo.tour,finalists:demo.fin,total:v.length,used:v.filter(u=>u[demo.tour-1]).length}},
+  async check(c){if(demo.status==="clos")return"clos";c=clean(c);return !(c in demo.codes)?"inconnu":demo.codes[c][demo.tour-1]?"utilise":"ok"},
+  async vote(c,x){const r=await API.check(c);if(r!=="ok")return r;if(demo.tour===2&&![...demo.fin,"blanc"].includes(x))return"choix";demo.codes[clean(c)][demo.tour-1]=true;demo.ballots.push([x,demo.tour]);return"ok"},
+  async results(){const t=demo.tour;return{t1:(t===2||demo.status==="clos")?demo.res[1]||null:null,t2:(t===2&&demo.status==="clos")?demo.res[2]||null:null}},
+  async admin(p,a,x){if(p.id!=="demo"||p.pw!==demo.pw)throw new Error("Identifiant ou mot de passe incorrect.");
+    if(a==="codes"){const AL="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",out=[];for(let i=0;i<x;i++){let s="";for(let j=0;j<8;j++){s+=AL[Math.floor(Math.random()*AL.length)];if(j===3)s+="-"}out.push(s);demo.codes[clean(s)]=[false,false]}return out}
+    if(a==="close"){const counts={},bs=demo.ballots.filter(b=>b[1]===demo.tour);bs.forEach(b=>counts[b[0]]=(counts[b[0]]||0)+1);demo.res[demo.tour]={counts,total:bs.length,codes:Object.keys(demo.codes).length};demo.status="clos"}
     if(a==="reopen")demo.status="ouvert";
-    if(a==="reset"){demo.codes={};demo.ballots=[];demo.results=null;demo.status="ouvert"}
+    if(a==="start2"){const f=String(x).split(",");if(demo.tour!==1||demo.status!=="clos")throw new Error("Clos d'abord le premier tour.");if(f.length!==2||f[0]===f[1])throw new Error("Choisis deux candidats différents.");demo.fin=f;demo.tour=2;demo.status="ouvert"}
+    if(a==="back1"){if(demo.ballots.some(b=>b[1]===2))throw new Error("Impossible : des votes du second tour existent déjà.");demo.tour=1;demo.status="clos"}
+    if(a==="reset"){demo.codes={};demo.ballots=[];demo.res={};demo.fin=[];demo.tour=1;demo.status="ouvert"}
     return API.state()}
 };
-if(!LIVE){const d=$("#demo");d.hidden=false;d.innerHTML="Aperçu hors ligne : les votes disparaissent au rechargement. Codes d'essai : <code>VOTE-2027</code>, <code>TEST-AAAA</code>, <code>TEST-BBBB</code>. Mot de passe organisateur : <code>demo</code>."}
+if(!LIVE){const d=$("#demo");d.hidden=false;d.innerHTML="Aperçu hors ligne : les votes disparaissent au rechargement. Codes d'essai : <code>VOTE-2027</code>, <code>TEST-AAAA</code>, <code>TEST-BBBB</code>. Identifiant et mot de passe organisateur : <code>demo</code>."}
 
-let cfg={status:"ouvert"},stats={total:0,used:0};
+let cfg={status:"ouvert",tour:1,fin:[]},stats={total:0,used:0};
 async function refresh(){
-  try{const s=await API.state();cfg={status:s.status};stats={total:s.total,used:s.used}}catch(e){}
+  try{const s=await API.state();const pt=cfg.tour;cfg={status:s.status,tour:+s.tour||1,fin:s.finalists||[]};if(pt!==cfg.tour&&typeof step!=="undefined"&&step===4)step=1;stats={total:s.total,used:s.used}}catch(e){}
   const open=cfg.status!=="clos";
   $("#sdot").classList.toggle("closed",!open);
-  $("#stext").textContent=open?"Scrutin ouvert dans ta classe":"Scrutin clos : résultats publiés";
+  const tn=cfg.tour===2?"Second tour":"Premier tour";$("#stext").textContent=open?tn+" : le vote est ouvert":tn+" : vote clos, résultats publiés";if(typeof renderCards==="function")renderCards();
   drawUrn(stats.used);
 }
 function drawUrn(n){
@@ -231,14 +234,15 @@ function drawUrn(n){
 }
 
 /* ---- comparer ---- */
-let theme="all",q="";
+let theme="all",q="",showAll=false;
 $("#tools").innerHTML=[["all","Tous les thèmes"],...T].map(([k,l])=>`<button class="chip" data-t="${k}" aria-pressed="${k==="all"}">${l}</button>`).join("")+`<input id="q" type="search" placeholder="Chercher un nom" aria-label="Chercher un candidat">`;
 $("#tools").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{theme=b.dataset.t;$("#tools").querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));renderCards()});
 $("#q").oninput=e=>{q=norm(e.target.value);renderCards()};
 function who(c){return `<div class="who"><div class="avatar">${c.id==="blanc"?"∅":esc(initials(c.name))}</div><div><div class="name">${esc(c.name)}</div><div class="party">${esc(c.party)}</div></div></div>`}
 function renderCards(){
   const ts=theme==="all"?T:T.filter(t=>t[0]===theme);
-  const list=C.filter(c=>!q||norm(c.name+" "+c.party).includes(q));
+  const fin=cfg.tour===2?cfg.fin:[];const list=C.filter(c=>(!fin.length||showAll||fin.includes(c.id))&&(!q||norm(c.name+" "+c.party).includes(q)));
+  $("#t2note").hidden=!fin.length;$("#t2note").innerHTML=fin.length?`<b>Second tour :</b> seuls ${fin.map(id=>esc((C.find(c=>c.id===id)||{}).name||id)).join(" et ")} sont encore en lice. <button class="chip" id="all2" type="button" aria-pressed="${showAll}">${showAll?"Voir seulement les finalistes":"Voir tous les candidats du 1er tour"}</button>`:"";const a2=$("#all2");if(a2)a2.onclick=()=>{showAll=!showAll;renderCards()};
   $("#cards").innerHTML=list.length?list.map(c=>`<article class="slip">${who(c)}${c.flag?`<div class="flag">${esc(c.flag)}</div>`:""}
     ${ts.map(([k,l])=>`<div class="th">${l}</div>${c[k].length?`<ul>${c[k].map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:`<div class="none">Pas de proposition relevée dans nos sources pour l'instant.</div>`}`).join("")}</article>`).join(""):`<p class="lead">Aucun candidat ne correspond à ta recherche.</p>`;
 }
@@ -261,7 +265,7 @@ function renderVote(){
       try{const r=await API.check(v);
         if(r!=="ok"){m.className="msg err";m.textContent=ERR[r]||"Code refusé.";if(r==="clos")refresh();return}
         code=v;order=shuffle(C);step=2;renderVote()}catch(err){m.className="msg err";m.textContent="Impossible de vérifier le code pour l'instant. Réessaie."}};
-  }else if(step===2){b.innerHTML=`<p style="font-weight:700">Choisis un seul bulletin. <a href="#candidats" data-v="candidats" data-v="candidats">Revoir les propositions</a></p><div class="grid" id="bal">${[...order,BLANC].map(c=>`<button type="button" class="slip" data-c="${c.id}" aria-pressed="${c.id===choice}">${who(c)}</button>`).join("")}</div>
+  }else if(step===2){b.innerHTML=`<p style="font-weight:700">${cfg.tour===2?"Second tour : choisis entre les deux finalistes, ou vote blanc.":"Premier tour : choisis un seul bulletin."} <a href="#candidats" data-v="candidats" data-v="candidats">Revoir les propositions</a></p><div class="grid" id="bal">${[...(cfg.tour===2?order.filter(c=>cfg.fin.includes(c.id)):order),BLANC].map(c=>`<button type="button" class="slip" data-c="${c.id}" aria-pressed="${c.id===choice}">${who(c)}</button>`).join("")}</div>
     <div class="row"><button class="btn" id="go" ${choice?"":"disabled"}>Continuer</button><button class="btn alt" id="back">Changer de code</button></div>`;
     b.querySelectorAll("#bal button").forEach(x=>x.onclick=()=>{choice=x.dataset.c;b.querySelectorAll("#bal button").forEach(y=>y.setAttribute("aria-pressed",y===x));$("#go").disabled=false});
     $("#back").onclick=()=>{code=null;choice=null;step=1;renderVote()};
@@ -275,54 +279,68 @@ function renderVote(){
         if(r!=="ok"){m.className="msg err";m.textContent=(ERR[r]||"Vote refusé.")+" Ton vote n'a pas été compté.";return}
         code=null;choice=null;step=4;dropPaper();await refresh();renderVote()}
       catch(err){bt.disabled=false;m.className="msg err";m.textContent="Le vote n'a pas pu être enregistré. Réessaie."}};
-  }else{b.innerHTML=`<div class="card avote"><div class="stamp">A voté</div><p style="margin-top:28px">Merci ! Ton bulletin est dans l'urne. Les résultats seront publiés à la clôture du scrutin.</p>
-    <div class="row" style="justify-content:center"><button class="btn alt" id="next">Élève suivant</button></div></div>`;
-    $("#next").onclick=()=>{step=1;renderVote()}}
+  }else{b.innerHTML=`<div class="card avote"><div class="stamp">A voté</div>
+    <h3 style="margin-top:30px">Ta voix compte.</h3>
+    <p style="max-width:52ch;margin:10px auto 0">En votant, tu as participé à une décision collective, comme le feront des millions de Français le ${cfg.tour===2?"2 mai":"18 avril"} 2027. Voter, c'est donner ton avis sur la société dans laquelle tu veux vivre.</p>
+    <p class="small" style="margin-top:14px">${cfg.tour===2?"Les résultats du second tour seront publiés à la clôture.":"Les résultats seront publiés à la clôture du premier tour. Tu pourras revoter au second tour avec le même code."}</p></div>`}
 }
 function dropPaper(){const p=$("#drop");p.style.transform="translateY(150px)";setTimeout(()=>{p.style.transition="none";p.style.transform="";requestAnimationFrame(()=>p.style.transition="transform .9s ease-in")},1000)}
 /* ---- résultats ---- */
 const pct=x=>x.toFixed(1).replace(".",",")+" %";
-function barsHTML(r){
-  const blancs=r.counts.blanc||0,total=C.reduce((s,c)=>s+(r.counts[c.id]||0),0)+blancs,ex=total-blancs;
-  const rows=C.map(c=>({c,n:r.counts[c.id]||0})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+function barsHTML(r,tour){
+  const pool=tour===2?C.filter(c=>cfg.fin.includes(c.id)||r.counts[c.id]):C;
+  const blancs=r.counts.blanc||0,total=pool.reduce((s,c)=>s+(r.counts[c.id]||0),0)+blancs,ex=total-blancs;
+  const rows=pool.map(c=>({c,n:r.counts[c.id]||0})).filter(x=>tour===2||x.n>0).sort((a,b)=>b.n-a.n);
   let h=`<div class="kpis"><div class="kpi"><b>${total}</b><span>votants</span></div><div class="kpi"><b>${r.codes?Math.round(total/r.codes*100):0} %</b><span>participation (${total} sur ${r.codes} inscrits)</span></div><div class="kpi"><b>${blancs}</b><span>votes blancs</span></div></div><div class="bars">`;
   h+=rows.map(({c,n})=>{const p=ex?n/ex*100:0;return `<div class="bar"><div class="top"><span>${esc(c.name)}</span><span>${pct(p)} · ${n} voix</span></div><div class="track"><div class="fill" style="width:${p}%"></div></div></div>`}).join("")+"</div>";
-  const zero=C.length-rows.length;if(zero)h+=`<p class="small" style="margin-top:10px">${zero} candidat${zero>1?"s n'ont":" n'a"} obtenu aucune voix.</p>`;
+  if(tour===1){const zero=C.length-rows.length;if(zero)h+=`<p class="small" style="margin-top:10px">${zero} candidat${zero>1?"s n'ont":" n'a"} obtenu aucune voix.</p>`}
   if(ex>0){const w=rows[0];
     if(rows[1]&&rows[1].n===w.n)h+=`<div class="note"><b>Égalité en tête</b> entre ${esc(w.c.name)} et ${esc(rows[1].c.name)}.</div>`;
-    else if(w.n/ex>0.5)h+=`<div class="note"><b>${esc(w.c.name)} serait élu(e) dès le premier tour</b>, avec la majorité absolue des suffrages exprimés (plus de 50 %). C'est très rare dans une vraie présidentielle.</div>`;
-    else h+=`<div class="note"><b>Personne n'a la majorité absolue.</b> Comme dans la vraie présidentielle, il faudrait un second tour entre les deux premiers : ${esc(w.c.name)} et ${rows[1]?esc(rows[1].c.name):"un autre candidat"}.</div>`}
-  h+=`<p class="small" style="margin-top:14px">Les pourcentages sont calculés sur les suffrages exprimés : les votes blancs sont comptés à part, comme dans les vraies élections françaises. Ce résultat reflète seulement ta classe.</p>`;
+    else if(tour===2)h+=`<div class="note"><b>${esc(w.c.name)} remporte le second tour</b> chez les élèves qui ont voté sur ce site. Compare avec le vrai résultat du 2 mai 2027 !</div>`;
+    else if(w.n/ex>0.5)h+=`<div class="note"><b>${esc(w.c.name)} obtient la majorité absolue</b> (plus de 50 % des suffrages exprimés) chez les élèves. Le second tour aura quand même lieu ici avec les deux candidats qualifiés dans la vraie élection.</div>`;
+    else h+=`<div class="note"><b>Personne n'a la majorité absolue.</b> Chez les élèves, ${esc(w.c.name)} et ${rows[1]?esc(rows[1].c.name):"un autre candidat"} arrivent en tête. Le second tour, lui, opposera les deux candidats qualifiés dans la vraie élection.</div>`}
+  h+=`<p class="small" style="margin-top:14px">Les pourcentages sont calculés sur les suffrages exprimés : les votes blancs sont comptés à part, comme dans les vraies élections françaises. Ce résultat reflète seulement les élèves qui ont voté sur ce site.</p>`;
   return h;
 }
 async function renderResults(){const b=$("#rbody");
-  if(cfg.status!=="clos"){b.innerHTML=`<p class="lead">Les résultats restent secrets jusqu'à la clôture du scrutin, pour que personne ne soit influencé.</p><div class="kpis"><div class="kpi"><b>${stats.used}</b><span>bulletins dans l'urne</span></div><div class="kpi"><b>${stats.total}</b><span>codes distribués</span></div></div>`;return}
-  b.innerHTML=`<p class="lead">Chargement…</p>`;
-  try{const r=await API.results();b.innerHTML=r?barsHTML(r):`<p class="lead">Le dépouillement est en cours.</p>`}catch(e){b.innerHTML=`<p class="lead">Impossible de charger les résultats.</p>`}}
+  let r={};try{r=await API.results()||{}}catch(e){b.innerHTML=`<p class="lead">Impossible de charger les résultats.</p>`;return}
+  const wait=`<p class="lead">Les résultats restent secrets jusqu'à la clôture du vote, pour que personne ne soit influencé.</p><div class="kpis"><div class="kpi"><b>${stats.used}</b><span>bulletins dans l'urne</span></div><div class="kpi"><b>${stats.total}</b><span>codes distribués</span></div></div>`;
+  let h="";
+  if(cfg.tour===2)h+=`<h3 style="margin:6px 0 14px">Second tour</h3>`+(r.t2?barsHTML(r.t2,2):wait)+`<h3 style="margin:40px 0 14px">Premier tour</h3>`;
+  else h+=`<h3 style="margin:6px 0 14px">Premier tour</h3>`;
+  if(r.t1)h+=barsHTML(r.t1,1);else if(cfg.tour===1)h+=wait;
+  b.innerHTML=h}
 
 /* ---- organisateur ---- */
-let pw="",lastCodes=[];
+let pw=null,lastCodes=[];
 const omsg=(t,k)=>{const m=$("#mo");if(m){m.className="msg"+(k?" "+k:"");m.textContent=t}};
 function renderOrg(){const b=$("#obody");
-  if(!pw){b.innerHTML=`<form class="card" id="flog"><label for="pw">Mot de passe organisateur</label><input type="password" id="pw" autocomplete="current-password" style="font:600 18px Archivo,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:10px;max-width:320px;width:100%;background:var(--bg);color:var(--ink);min-height:48px">
+  if(!pw){b.innerHTML=`<form class="card" id="flog"><label for="uid">Identifiant</label><input type="text" id="uid" autocomplete="username" autocapitalize="off" style="font:600 18px Archivo,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:10px;max-width:320px;width:100%;background:var(--bg);color:var(--ink);min-height:48px"><label for="pw" style="margin-top:14px">Mot de passe</label><input type="password" id="pw" autocomplete="current-password" style="font:600 18px Archivo,sans-serif;padding:12px 14px;border:2px solid var(--line);border-radius:10px;max-width:320px;width:100%;background:var(--bg);color:var(--ink);min-height:48px">
     <div class="row"><button class="btn">Entrer</button></div><div class="msg" id="mo" role="status"></div><p class="small">Cet espace est réservé à la personne qui organise le vote.</p></form>`;
-    $("#flog").onsubmit=async e=>{e.preventDefault();const p=$("#pw").value;omsg("Vérification…");
-      try{await API.admin(p,"login");pw=p;await refresh();renderOrg()}catch(err){omsg(String(err&&err.message||"Mot de passe incorrect."),"err")}};return}
+    $("#flog").onsubmit=async e=>{e.preventDefault();const p={id:$("#uid").value.trim(),pw:$("#pw").value};omsg("Vérification…");
+      try{await API.admin(p,"login");pw=p;await refresh();renderOrg()}catch(err){omsg(String(err&&err.message||"Identifiant ou mot de passe incorrect."),"err")}};return}
   const open=cfg.status!=="clos";
   b.innerHTML=`<div class="card" style="max-width:none">
-    <div class="kpis"><div class="kpi"><b>${stats.total}</b><span>codes créés</span></div><div class="kpi"><b>${stats.used}</b><span>codes utilisés</span></div><div class="kpi"><b>${open?"Ouvert":"Clos"}</b><span>état du scrutin</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${stats.total}</b><span>codes créés</span></div><div class="kpi"><b>${stats.used}</b><span>codes utilisés à ce tour</span></div><div class="kpi"><b>${cfg.tour===2?"2nd tour":"1er tour"}</b><span>${open?"vote ouvert":"vote clos"}</span></div></div>
     <h3>1. Créer des codes</h3><p class="small">Les codes ne sont gardés que sous forme chiffrée : copie-les ou imprime-les maintenant, ils ne seront plus affichés ensuite.</p>
-    <div class="row"><label for="n" style="margin:0">Nombre d'élèves</label><input type="number" id="n" min="1" max="300" value="30"><button class="btn" id="gen">Générer les codes</button></div>
+    <div class="row"><label for="n" style="margin:0">Nombre d'élèves</label><input type="number" id="n" min="1" max="300" value="100"><button class="btn" id="gen">Générer les codes</button></div>
     <div id="out"></div><div class="msg" id="mo" role="status"></div>
-    <h3 style="margin-top:28px">2. ${open?"Clore le scrutin et publier les résultats":"Scrutin clos"}</h3>
-    <div class="row">${open?`<button class="btn red" id="close">Clore et dépouiller</button>`:`<button class="btn alt" id="reopen">Rouvrir le scrutin</button>`}</div>
-    <h3 style="margin-top:28px">3. Nouvelle élection</h3><p class="small">Efface tous les codes et tous les bulletins pour recommencer avec une autre classe.</p>
+    <h3 style="margin-top:28px">2. ${cfg.tour===2?"Second tour":"Premier tour"} : ${open?"vote ouvert":"vote clos"}</h3>
+    <p class="small">${cfg.tour===2?"Clos le second tour après le 2 mai 2027 pour publier les résultats.":"Clos le premier tour après le 18 avril 2027 pour publier les résultats."} Les élèves gardent le même code pour les deux tours.</p>
+    <div class="row">${open?`<button class="btn red" id="close">Clore le ${cfg.tour===2?"second":"premier"} tour et dépouiller</button>`:`<button class="btn alt" id="reopen">Rouvrir le ${cfg.tour===2?"second":"premier"} tour</button>`}</div>
+    ${cfg.tour===1&&!open?`<h3 style="margin-top:28px">Lancer le second tour</h3><p class="small">Choisis les deux candidats qualifiés dans la vraie élection, annoncés le soir du 18 avril 2027.</p>
+    <div class="row"><select id="f1s" class="chip">${C.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><select id="f2s" class="chip">${C.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select><button class="btn" id="start2">Lancer le second tour</button></div>`:""}
+    ${cfg.tour===2?`<p class="small" style="margin-top:12px">Finalistes : ${cfg.fin.map(id=>esc((C.find(c=>c.id===id)||{}).name||id)).join(" et ")}. ${open&&stats.used===0?`<button class="chip" id="back1" type="button">Annuler le lancement du second tour</button>`:""}</p>`:""}
+    <h3 style="margin-top:28px">3. Nouvelle élection</h3><p class="small">Efface tous les codes, tous les bulletins et les résultats des deux tours pour tout recommencer.</p>
     <div class="row"><button class="btn alt" id="reset">Tout effacer</button></div></div>`;
   showCodes();
   $("#gen").onclick=async()=>{const n=Math.max(1,Math.min(300,+$("#n").value||0)),bt=$("#gen");bt.disabled=true;omsg("Création des codes…");
     try{lastCodes=await API.admin(pw,"codes",n);await refresh();renderOrg();omsg(`${n} codes créés.`,"ok")}catch(e){bt.disabled=false;omsg("Erreur pendant la création des codes.","err")}};
   const cl=$("#close");if(cl)cl.onclick=async()=>{cl.disabled=true;omsg("Dépouillement…");
     try{await API.admin(pw,"close");await refresh();show("resultats")}catch(e){cl.disabled=false;omsg("Le dépouillement a échoué.","err")}};
+  const s2=$("#start2");if(s2){$("#f2s").selectedIndex=1;s2.onclick=async()=>{const a=$("#f1s").value,b2=$("#f2s").value;if(a===b2){omsg("Choisis deux candidats différents.","err");return}
+    s2.disabled=true;try{await API.admin(pw,"start2",a+","+b2);await refresh();renderOrg();omsg("Le second tour est ouvert.","ok")}catch(e){s2.disabled=false;omsg(String(e.message||"Échec."),"err")}}}
+  const bk=$("#back1");if(bk)bk.onclick=async()=>{try{await API.admin(pw,"back1");await refresh();renderOrg()}catch(e){omsg(String(e.message||"Échec."),"err")}};
   const ro=$("#reopen");if(ro)ro.onclick=async()=>{try{await API.admin(pw,"reopen");await refresh();renderOrg()}catch(e){omsg("Échec.","err")}};
   const rs=$("#reset");rs.onclick=async()=>{if(rs.dataset.sure!=="1"){rs.dataset.sure="1";rs.textContent="Confirmer : tout effacer";rs.classList.add("red");return}
     rs.disabled=true;try{await API.admin(pw,"reset");lastCodes=[];await refresh();renderOrg();omsg("Tout est effacé.","ok")}catch(e){rs.disabled=false;omsg("Échec.","err")}};
