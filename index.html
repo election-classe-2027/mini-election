@@ -181,8 +181,8 @@ const newCode=()=>{const r=crypto.getRandomValues(new Uint8Array(8));let s="";r.
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---- CONFIGURATION : colle ici les deux valeurs de ton projet Supabase ---- */
-const SUPABASE_URL="";   /* ex. https://abcdefgh.supabase.co */
-const SUPABASE_KEY="";   /* la clé "publishable" (ou "anon public") */
+const SUPABASE_URL="https://qyxvuwtrbdmktczyvjcp.supabase.co";   /* ex. https://abcdefgh.supabase.co */
+const SUPABASE_KEY="sb_publishable_85W1v0ECTzqWU7RFYSTiaQ_39RNFlEV";   /* la clé "publishable" (ou "anon public") */
 
 /* ---- serveur : Supabase si configuré, sinon démo locale ---- */
 const LIVE=!!(SUPABASE_URL&&SUPABASE_KEY);
